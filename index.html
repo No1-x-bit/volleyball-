@@ -12,7 +12,9 @@ canvas{display:block}
 <div id="hud"><div id="sc"></div><div id="msg"></div></div>
 <div id="joy"><div id="knob"></div></div>
 <div class="b" id="bA" style="bottom:120px;right:24px;background:#e53935cc">SERVE<br>BUMP</div>
-<div class="b" id="bB" style="bottom:24px;right:120px;background:#1e88e5cc">JUMP<br>SPIKE</div>
+<div class="b" id="bB" style="bottom:24px;right:120px;background:#1e88e5cc">JUMP</div>
+<div class="b" id="bS" style="bottom:120px;right:120px;background:#d81b60cc">SPIKE</div>
+<div class="b" id="bU" style="bottom:120px;right:216px;background:#8e24aacc">DUMP</div>
 <div class="b" id="bC" style="bottom:24px;right:216px;background:#fb8c00cc">DIVE</div>
 <div class="b" id="bD" style="top:64px;right:12px;width:52px;height:52px;background:#43a047cc;font-size:11px">CAM</div>
 <div id="menu"></div>
@@ -4187,30 +4189,31 @@ function solve(f,tg,T,w){const v=tg.clone().sub(f).sub(V(0,.5*G*T*T,0)).divideSc
 function clears(f,v,w,tg){if(f.z*tg.z>0)return true;const p=f.clone(),vv=v.clone(),ww=w.clone();for(let i=0;i<240;i++){const q=p.clone();vv.addScaledVector(acc(vv,ww),1/60);p.addScaledVector(vv,1/60);ww.multiplyScalar(.998);if(q.z*p.z<=0){const k=q.z/(q.z-p.z||1);return q.y+(p.y-q.y)*k-R>NET+.08}}return true}
 const land=V();function predict(){const p=B.p.clone(),v=B.v.clone(),w=B.w.clone();for(let i=0;i<180;i++){v.addScaledVector(acc(v,w),1/60);p.addScaledVector(v,1/60);if(v.y<0&&p.y<=1.4){land.copy(p);return true}}return false}
 // teams: 0=home (z>0, you), 1=away. Slot positions (right, depth) in team space.
-const SL=[0,[3,7.5],[3,1.8],[0,1.6],[-3,1.8],[-3,6],[0,6.5]];
-const teams=[0,1].map(t=>[0,1,2,3,4,5,6].map(i=>({g:mkP(i===6?0xfdd835:t?0xe53935:0x1e88e5),t,s:t?-1:1,slot:0,bench:false,mb:i===5,lib:i===6,x:0,y:0,z:0,vy:0,arm:0,cd:0,h:false})));
+const SL=[0,[3,7],[1.4,1.4],[0,1.6],[-3.2,1.8],[-3,6],[0,6.5]];
+const RL=['OPP','SET','MB','OH','DS','LIB'];const teams=[0,1].map(t=>RL.map((r,i)=>({g:mkP(r==='LIB'?0xfdd835:t?0xe53935:0x1e88e5),t,s:t?-1:1,slot:i+1,bench:false,role:r,lib:r==='LIB',x:0,y:0,z:0,vy:0,arm:0,cd:0,h:false})));
 let me=teams[0][3];
 const base=p=>({x:SL[p.slot][0]*p.s,z:SL[p.slot][1]*p.s}),server=t=>teams[t].find(p=>p.slot===1);
 let st='serve',srv=0,last=0,tc=0,lp=null,score=[0,0],stT=0,tm=0,sideout=false,pw=0,over=true;
 let TARGET=25,dif=1,mode='quick',oppN='AWAY',camM=0,C,CC,T;
 const J={x:0,y:0},$=id=>document.getElementById(id);let mt=0;
 function msg(t,d=0){$('msg').textContent=t;mt=d}
-function setupServe(){st='serve';stT=0;B.held=true;B.fl=false;B.v.set(0,0,0);B.w.set(0,0,0);last=srv;tc=0;lp=null;
+function setupServe(){want=null;st='serve';stT=0;B.held=true;B.fl=false;B.v.set(0,0,0);B.w.set(0,0,0);last=srv;tc=0;lp=null;
  [...teams[0],...teams[1]].filter(p=>!p.bench).forEach(p=>{if(p.h&&p.slot!==1)return;const b=base(p);p.x=b.x;p.z=p.slot===1?9.7*p.s:b.z;p.y=0;p.vy=0});
  msg(srv===0&&server(0)===me?'YOUR SERVE - aim with stick, tap SERVE':(srv===0?'Your team serves':'Opponent serves'))}
 function pt(w,m){if(st!=='rally')return;st='point';score[w]++;sideout=w!==srv;pw=w;tm=2.2;msg(m+' - '+(w?oppN:'HOME')+' point');sfx.whistle();if(crowdG){const t=au().currentTime;crowdG.gain.setTargetAtTime(.25,t,.05);crowdG.gain.setTargetAtTime(.05,t+1.5,.8)}}
 function endPoint(){if(Math.max(...score)>=TARGET&&Math.abs(score[0]-score[1])>=2){over=true;const win=score[0]>score[1];msg(win?'YOU WIN!':'YOU LOSE');setTimeout(()=>matchOver(win),2500);return}
- if(sideout){srv=pw;teams[pw].forEach(p=>{if(p.slot)p.slot=p.slot===1?6:p.slot-1});libFix(pw)}setupServe()}
+ if(sideout)srv=pw;setupServe()}
 function touch(p,kind){const t=p.t;if(kind==='block'){last=t;tc=0;lp=null;return}if(t!==last){tc=0;lp=null}
  tc++;if(tc>3)return pt(1-t,'4 touches');if(lp===p&&tc>1)return pt(1-t,'Double contact');last=t;lp=p}
 function kindOf(t){return last!==t?'receive':tc===1?'set':tc>=2?'attack':'receive'}
-function play(p,kind,aim){const s=p.s,F=B.p.clone();const sk=p.h?1:(p.t?dif:1),er=p.h?0:1/sk;let tg,Ts,w=V();if(kind==='attack'&&B.p.y>NET&&(p.lib||[1,5,6].includes(p.slot)&&Math.abs(p.z)<3)){if(p.h){touch(p,kind);return pt(1-p.t,p.lib?'Libero attack':'Back-row attack')}kind='free'}
- if(kind==='receive'){tg=V(s*1.2+rnd(.5+er*.5),2.6,s*1.5+rnd(.4+er*.4));if(!p.h&&Math.random()<.1/sk){tg.x+=rnd(4);tg.z=s*(2+Math.random()*5)}Ts=[1.4]}
- else if(kind==='set'){const sx=(p.h?(aim.x>=0?1:-1):(Math.random()<.5?1:-1))*3.2;tg=V(sx+rnd(p.h?0:.3+er*.4),3,s*.9+rnd(p.h?0:.3));Ts=[1]}
- else{let ax,dz;if(p.h){ax=aim.x*3.8;dz=4.5+Math.max(0,-aim.y)*3.5}else{let bd=-1;const op=teams[1-p.t].filter(q=>!q.bench);for(let i=0;i<8;i++){const x=rnd(3.8),z=2.5+Math.random()*6.5,d=Math.min(...op.map(q=>Math.hypot(q.x-x,q.z+s*z)));if(d>bd){bd=d;ax=x+rnd(.5);dz=z}}if(Math.random()<.12/sk)ax=(Math.random()<.5?-1:1)*(4.9+Math.random()*2)}tg=V(ax,R,-s*dz);Ts=(kind==='free'?[1.2,1.4]:[.55,.7,.9,1.1]).map(x=>x*(p.h&&CC?1.12-.04*CC.a.spike:1));
+function play(p,kind,aim){const s=p.s,F=B.p.clone();const sk=p.h?1:(p.t?dif:1),er=p.h?0:1/sk;let tg,Ts,w=V();if(kind==='set'&&!p.h&&p.role==='SET'&&Math.random()<.1&&Math.abs(B.p.z)<1.8&&B.p.y>2)kind='dump';if(kind==='attack'&&B.p.y>NET&&(p.lib||[1,5,6].includes(p.slot)&&Math.abs(p.z)<3)){if(p.h){touch(p,kind);return pt(1-p.t,p.lib?'Libero attack':'Back-row attack')}kind='free'}
+ if(kind==='receive'){tg=V(s*1.2+rnd(.5+er*.5),2.6,s*1.5+rnd(.4+er*.4));if(!p.h&&Math.random()<.16/sk){tg.x+=rnd(4);tg.z=s*(2+Math.random()*5)}Ts=[1.4]}
+ else if(kind==='set'){const pl=setPlan(p,aim);tg=pl.tg;Ts=[pl.T];want=pl.who}
+ else if(kind==='dump'){tg=V(p.h?aim.x*3:rnd(3),R,-s*(1.2+(p.h?Math.max(0,-aim.y)*2.6:Math.random()*2.5)));Ts=[.9,1.1]}
+ else{let ax,dz;if(p.h){ax=aim.x*3.8;dz=4.5+Math.max(0,-aim.y)*3.5}else{let bd=-1;const op=teams[1-p.t].filter(q=>!q.bench);for(let i=0;i<8;i++){const x=rnd(3.8),z=2.5+Math.random()*6.5,d=Math.min(...op.map(q=>Math.hypot(q.x-x,q.z+s*z)));if(d>bd){bd=d;ax=x+rnd(.5);dz=z}}if(Math.random()<.2/sk)ax=(Math.random()<.5?-1:1)*(4.9+Math.random()*2)}tg=V(ax,R,-s*dz);Ts=(kind==='free'?[1.2,1.4]:p.h?[.42,.5,.6,.75,.95]:[.5,.62,.8,1]).map(x=>x*(p.h&&CC?1.12-.04*CC.a.spike:1));
   const d=V(tg.x-F.x,0,tg.z-F.z).normalize();w=V().crossVectors(V(0,1,0),d).multiplyScalar(kind==='free'?0:40)}
  touch(p,kind);if(st==='point')return;sfx.hit();let v;for(const T of Ts){v=solve(F,tg,T,w);if(clears(F,v,w,tg))break}
- B.v.copy(v);B.w.copy(w);B.fl=false;B.t=0;p.arm=.35;p.cd=.4;act(p,kind==='attack'||kind==='free'?'spike':kind==='set'?'set':'bump')}
+ B.v.copy(v);B.w.copy(w);B.fl=false;B.t=0;p.arm=.35;p.cd=.4;act(p,kind==='attack'||kind==='free'?'spike':kind==='set'||kind==='dump'?'set':'bump')}
 function doServe(p,tx,tz,strong){if(p.h&&CC){tx+=rnd((6-CC.a.serve)*.3);tz+=rnd((6-CC.a.serve)*.3)}sfx.hit();const F=V(p.x,2.7,p.z);let w=strong?V().crossVectors(V(0,1,0),V(tx-p.x,0,tz-p.z).normalize()).multiplyScalar(45):V(rnd(1),rnd(1),rnd(1));
  const Ts=strong?[.8,.95,1.1]:[1.1,1.3,1.5],tg=V(tx,R,tz);let v;for(const T of Ts){v=solve(F,tg,T,w);if(clears(F,v,w,tg))break}
  B.p.copy(F);B.v.copy(v);B.w.copy(w);B.held=false;B.fl=!strong;B.t=0;B.seed=Math.random()*50;st='rally';last=p.t;tc=0;lp=null;p.arm=.4;act(p,'serve');msg('')}
@@ -4224,18 +4227,19 @@ function ballStep(dt){const n=Math.ceil(dt/.008),h=dt/n;for(let i=0;i<n;i++){con
 function update(dt){
  if(over)return;if(mt>0){mt-=dt;if(mt<=0)msg('')}
  const sp=(CC?4.2+.25*CC.a.stam:5)*(1-(CC?CC.fat/300:0))*dt;if(me.dv>0){me.x=cl(me.x+me.dx*7*dt,-7,7);me.z=cl(me.z+me.dz*7*dt,.5,11.5);me.dv-=dt;if(st==='rally'&&me.cd<=0&&Math.hypot(B.p.x-me.x,B.p.z-me.z)<1.9&&B.p.y<1)play(me,kindOf(0),J)}else{me.x=cl(me.x+J.x*sp,-7,7);me.z=cl(me.z+J.y*sp,.5,11.5)}
- stT+=dt;
- if(st==='serve'){const sv=server(srv);B.p.set(sv.x,1.3,sv.z);if(srv===1&&stT>2.2||srv===0&&sv!==me&&stT>2.2)doServe(sv,rnd(3.5),-sv.s*(Math.random()<.1/(sv.t?dif:1)?10.8:5+Math.random()*3.5),Math.random()<.35)}
+ stT+=dt;me.sp=(me.sp||0)-dt;
+ if(st==='serve'){const sv=server(srv);B.p.set(sv.x,1.3,sv.z);if(srv===1&&stT>2.2||srv===0&&sv!==me&&stT>2.2)doServe(sv,rnd(3.5),-sv.s*(Math.random()<.14/(sv.t?dif:1)?10.8:5+Math.random()*3.5),Math.random()<.35)}
  else if(st==='rally'){const ok=predict();
+  if(want===me&&last===0&&tc===2&&ok){const dx=land.x-me.x,dz=land.z-me.z,d=Math.hypot(dx,dz);if(d>.3){const m=Math.min(d,5.5*dt);me.x+=dx/d*m;me.z+=dz/d*m}if(me.y===0&&d<2.4&&B.p.y<3.6&&B.p.y>2.2){me.vy=5.6+(CC?CC.jmp*.15:.6);sfx.squeak()}}
   teams.forEach((tm_,t)=>{const s=t?-1:1;let ch=null;
-   if(ok&&B.t>.22&&land.z*s>0&&Math.abs(land.x)<5.2&&Math.abs(land.z)<10){let bd=1e9;tm_.forEach(p=>{if(p.h||p.bench||(last===t&&p===lp))return;const d=Math.hypot(p.x-land.x,p.z-land.z);if(d<bd){bd=d;ch=p}})}
-   tm_.forEach(p=>{if(p.h||p.bench)return;let tx,tz,v=4*(t?dif:1);if(p===ch){tx=land.x;tz=land.z;v=5.1*(t?dif:1)}else{const b=base(p);tx=b.x+B.p.x*.1;tz=b.z}
+   if(ok&&B.t>.3&&land.z*s>0&&Math.abs(land.x)<5.2&&Math.abs(land.z)<10){let bd=1e9;tm_.forEach(p=>{if(p.h||p.bench||(last===t&&p===lp))return;const d=Math.hypot(p.x-land.x,p.z-land.z)+(last!==t?(p.lib?-.8:p.role==='DS'?-.4:p.role==='MB'?.8:0):0);if(d<bd){bd=d;ch=p}})}
+   if(last===t&&tc===1&&ok){const sq=tm_.find(q=>q.role==='SET');if(sq&&!sq.h&&sq!==lp)ch=sq}if(last===t&&tc===2&&want&&want.t===t&&ok)ch=want.h?null:want;tm_.forEach(p=>{if(p.h||p.bench)return;let tx,tz,v=4*(t?dif:1);if(p===ch){tx=land.x;tz=land.z;v=4.4*(t?dif:1)}else{const b=base(p);tx=b.x+B.p.x*.1;tz=b.z}
     const dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz);if(d>.05){const m=Math.min(d,v*dt);p.x+=dx/d*m;p.z+=dz/d*m}
     if(p===ch&&p.cd<=0&&st==='rally'){const hd=Math.hypot(B.p.x-p.x,B.p.z-p.z),kd=kindOf(t);
-     if(kd==='attack'&&p.y===0&&hd<2&&B.p.y<3.4&&!p.lib&&p.slot>=2&&p.slot<=4)p.vy=6.2;
+     if(kd==='attack'&&p.y===0&&hd<2&&B.p.y<3.4&&!p.lib)p.vy=6.2;
      if(hd<1.15&&B.p.y>.35&&B.p.y<p.y+2.45)play(p,kd,J)}})});
   if(me.y>.15&&me.cd<=0&&st==='rally'){const hd=V(me.x,me.y+2.35,me.z-.3).distanceTo(B.p);
-   if(hd<1.1+(CC?CC.a.block*.07:0)){if(last===0&&tc>=1)play(me,'attack',J);else if(last===1&&Math.abs(me.z)<1.8){B.v.z=-Math.abs(B.v.z)*.6;B.v.y=Math.min(B.v.y,-2);touch(me,'block');me.cd=.5;me.arm=.4}}}}
+   if(hd<1.1+(CC?CC.a.block*.07:0)){if(last===0&&tc>=1){if(me.sp>0||want===me)play(me,'attack',J)}else if(last===1&&Math.abs(me.z)<1.8){const sb=hd<.7;B.v.set(rnd(2),sb?-7.5:-3.5,-(sb?2.2:1.2));B.w.set(0,0,0);touch(me,'block');me.cd=.5;me.arm=.4;sfx.hit()}}}}
  else if(st==='point'){tm-=dt;if(tm<=0)endPoint()}
  [...teams[0],...teams[1]].filter(p=>!p.bench).forEach(p=>{p.cd-=dt;p.arm-=dt;if(p.vy||p.y>0){p.vy-=20*dt;p.y+=p.vy*dt;if(p.y<=0){p.y=0;p.vy=0}}});
  if(st!=='serve')ballStep(Math.min(dt,.033));
@@ -4254,8 +4258,8 @@ const n=320,im=new THREE.InstancedMesh(new THREE.BoxGeometry(.5,.8,.4),new THREE
 for(let i=0;i<n;i++){const j=i>>1,r=Math.floor(j/40);m.setPosition((i%2?-1:1)*(9+r*.9),.5+r*.7,-14+(j%40)*.7);im.setMatrixAt(i,m);im.setColorAt(i,c.setHSL(Math.random(),.6,.5))}sc.add(im);
 const sb=new THREE.Mesh(new THREE.BoxGeometry(5,.5,30),new THREE.MeshStandardMaterial({color:0x333c48}));[-1,1].forEach(s=>{const b=sb.clone();b.position.set(s*11,-.2,0);sc.add(b)})})();
 // ===== libero rules, team setup =====
-const POS={OH:3,OPP:1,MB:2,SET:0,LIB:6};
-function initT(){teams.forEach(tm=>tm.forEach((p,i)=>{p.slot=i===5?0:i===6?6:i+1;p.bench=i===5;p.h=false;p.y=p.vy=0;p.dv=0;p.g.scale.setScalar(1);if(p.slot){const b=base(p);p.x=b.x;p.z=b.z}}));
+const POS={OH:3,OPP:0,MB:2,SET:1,LIB:5};
+function initT(){teams.forEach(tm=>tm.forEach((p,i)=>{p.slot=i+1;p.bench=false;p.h=false;p.y=p.vy=0;p.dv=0;p.act=null;p.g.scale.setScalar(1);const b=base(p);p.x=b.x;p.z=b.z}));
  me=teams[0][CC?POS[CC.pos]:3];me.h=true;if(CC)me.g.scale.setScalar(CC.h/185)}
 function libFix(t){const L=teams[t].find(p=>p.lib),Mb=teams[t].find(p=>p.mb),f=s=>s>=2&&s<=4;if(L.h)return;
  const put=(p,s)=>{p.slot=s;p.bench=false;const b=base(p);p.x=b.x;p.z=b.z};
@@ -4337,6 +4341,62 @@ function anim(p,dt){if(!p.mx)return;const mv=Math.hypot(p.x-(p.px===undefined?p.
  ASSET={chars:[a.scene,b.scene],clips:{run:fixClip(run.animations[0]),jump:fixClip(jump.animations[0]),idle:fixClip(idl.animations[0])}};
  teams.forEach((tm,t)=>tm.forEach(p=>dress(p,ASSET.chars[t])));
  const bs=ball.scene;bs.traverse(o=>{if(o.isMesh)o.visible=o.name==='Volleyball_LOD1'});bs.scale.setScalar(1.05);bm.material.visible=false;bm.add(bs);$('ld').textContent='';}catch(e){console.warn(e);$('ld').textContent='Model error: '+e.message}})();
+// ===== roles: setter brain, dump, quick attack, auto-jump assist =====
+let want=null,CP,ST={};
+function setPlan(p,aim){const s=p.s,op=teams[1-p.t],blk=x=>Math.min(9,...op.filter(q=>Math.abs(q.z)<3.4).map(q=>Math.abs(q.x-x))),cand=[];
+ teams[p.t].forEach(q=>{if(q===p||q.lib)return;let x,z=.9*s,y=3,T=1,sc=0;const up=q.vy>0||q.y>.05;
+  if(q.h){x=cl(q.x,-4.2,4.2);if(Math.abs(q.z)<2.8){sc=2;if(up){y=2.9;T=.55;sc+=7}}else sc=-9}
+  else if(q.role==='OH'){x=-3.3*s;sc=1.5}
+  else if(q.role==='OPP'){x=3.3*s;sc=1;T=1.1}
+  else if(q.role==='MB'){x=cl(q.x,-1.5,1.5);z=.6*s;sc=.8;if(up||Math.random()<.25){y=2.9;T=.6;sc+=3}}
+  else{x=-.5*s;z=4.2*s;y=3.1;T=1.25;sc=.3}
+  sc+=blk(x)*.6-Math.max(0,Math.hypot(q.x-x,q.z-z)-5)+Math.random()*1.5;cand.push({q,tg:V(x,y,z),T,sc})});
+ if(p.h&&aim){const w=aim.y<-.5?'MB':aim.y>.5?'DS':aim.x<-.3?'OH':aim.x>.3?'OPP':null,f=cand.find(c=>c.q.role===w);if(f)f.sc+=20}
+ cand.sort((a,b)=>b.sc-a.sc);const b=cand[0];b.tg.x+=rnd(.3);return{tg:b.tg,T:b.T,who:b.q}}
+function actS(){if(!over)me.sp=.4}
+function actU(){if(!over&&st==='rally'&&me.cd<=0&&Math.hypot(B.p.x-me.x,B.p.z-me.z)<1.7&&B.p.y>1.2&&B.p.y<3.4)play(me,'dump',J)}
+$('bS').addEventListener('pointerdown',actS);$('bU').addEventListener('pointerdown',actU);
+// ===== competitions: leagues + knockouts =====
+const NM={vil:['Riverside Rams','Hilltop Hawks','Meadow Mavericks','Your Village'],ko:['North Zone','South Zone','East Zone','West Zone','Capital Region','Coastal Region','Highland Region','Your District'],
+ pro:['Metro Thunder','Coastal Waves','Capital Kings','Desert Falcons','Highland Storm','Harbor Sharks','Valley Vipers','Your Club'],intl:['Japan','Brazil','Italy','Poland','USA','France','Serbia','Home Nation']};
+const CH=[{n:'Village League',k:'league',nm:'vil',dif:.8,pass:2,story:'You grew up in a small village where the dusty ground behind the school is the only court. Finish in the top 2 of the Village League and the district selectors will notice you.'},
+ {n:'State Knockout Cup',k:'ko',nm:'ko',dif:.95,pass:'final',story:'Your village is now in the State Knockout Cup: lose once and you are out. A professional scout is watching. Reach the final to impress him.'},
+ {n:'Pro Volleyball League',k:'league',nm:'pro',dif:1.1,pass:4,story:'The scout kept his word: a pro club offers you a contract. Now it is a full league season against professionals. Finish in the top 4 to catch the national coach.'},
+ {n:'International Cup',k:'league',nm:'intl',dif:1.25,fin:1,story:'The national team calls you up! Play the group league, reach the final and win the cup for your country.'}];
+const ENDING='You lifted the cup for your country. From a dusty village court to the world stage - you are a volleyball legend!';
+function rr(n){const a=[...n];if(a.length%2)a.push(null);const R=[];for(let r=0;r<a.length-1;r++){const p=[];for(let i=0;i<a.length/2;i++)p.push([a[i],a[a.length-1-i]]);R.push(p);a.splice(1,0,a.pop())}return R}
+function pairs(c){if(c.kind==='league')return c.fx[c.r];const p=[];for(let i=0;i<c.alive.length;i+=2)p.push([c.alive[i],c.alive[i+1]]);return p}
+function compStart(kind,names,d,tag,career,fin){ST={};names.forEach(n=>ST[n]=.8+Math.random()*.5);const m=names[names.length-1];ST[m]=1;
+ CP={kind,names:[...names],d,tag,career,fin,me:m,r:0,tbl:Object.fromEntries(names.map(n=>[n,{w:0,pf:0}])),fx:kind==='league'?rr(names):null,alive:[...names].sort(()=>Math.random()-.5),done:false};compScreen('')}
+function compScreen(x){const c=CP;let b;
+ if(c.kind==='league')b='<table><tr><th>#</th><th>Team</th><th>W</th><th>Pts</th></tr>'+Object.entries(c.tbl).sort((a,b)=>b[1].w-a[1].w||b[1].pf-a[1].pf).map(([n,v],i)=>`<tr${n===c.me?' style="color:#ffd54a"':''}><td>${i+1}</td><td>${n}</td><td>${v.w}</td><td>${v.pf}</td></tr>`).join('')+'</table>';
+ else b='<div>Teams left: '+c.alive.join(', ')+'</div>';
+ const lab=c.kind==='league'?'round '+(c.r+1)+' of '+c.fx.length:({8:'Quarter-final',4:'Semi-final',2:'Final'})[c.alive.length];
+ menu(`<h2>${c.tag}</h2><div style="max-width:560px">${x}</div>${b}`+(c.done?'<button onclick="compEnd()">Continue</button>':`<button onclick="compPlay()">Play ${lab}</button><button onclick="showMenu()">Menu</button>`))}
+function compPlay(){const c=CP,pr=pairs(c).find(p=>p.includes(c.me)),o=pr[0]===c.me?pr[1]:pr[0];c.o=o;
+ if(c.career&&C.fat>80&&Math.random()<.3){C.fat=40;save();return menu('<h2>Injured!</h2><div>You pushed too hard and got injured. You miss this match.</div><button onclick="compDone(false,1)">OK</button>')}
+ startMatch('comp',c.d*(.9+ST[o]*.15),o.toUpperCase(),15)}
+function compDone(win,skip){const c=CP,pf=skip?0:score[0],o=c.o;
+ if(c.career&&!skip){C.xp+=10+pf*2+(win?30:0);C.fat=Math.min(100,C.fat+20);win?C.w++:C.l++;lv()}
+ const sm=(a,b)=>{const w=Math.random()<ST[a]/(ST[a]+ST[b])?a:b;return[w,w===a?b:a,8+Math.floor(Math.random()*14)]};
+ const rec=(w,l,lp)=>{if(c.kind==='league'){c.tbl[w].w++;c.tbl[w].pf+=15;c.tbl[l].pf+=lp}},nx=[];
+ pairs(c).forEach(p=>{if(p.includes(c.me)){win?rec(c.me,o,skip?0:score[1]):rec(o,c.me,pf);nx.push(win?c.me:o);return}const[w,l,lp]=sm(p[0],p[1]);rec(w,l,lp);nx.push(w)});
+ if(c.kind==='league'){c.r++;c.done=c.r>=c.fx.length}else{if(!win&&c.alive.length===2)c.rf=1;c.alive=nx;c.done=!win||nx.length===1}
+ compScreen(win?'You won!':'You lost.')}
+function compEnd(){const c=CP,rk=c.kind==='league'?Object.entries(c.tbl).sort((a,b)=>b[1].w-a[1].w||b[1].pf-a[1].pf).map(e=>e[0]):[];
+ if(c.kind==='league'&&c.fin){const top=rk.slice(0,2);if(!top.includes(c.me))return endC(false,'You finished '+(rk.indexOf(c.me)+1)+'th and missed the final.');
+  const o=top.find(n=>n!==c.me);CP={kind:'ko',names:top,d:c.d+.1,tag:c.tag+' - FINAL',career:c.career,me:c.me,r:0,alive:[c.me,o],done:false,pass:'win',tbl:{}};return compScreen('You reached the final!')}
+ const won=c.kind==='ko'&&c.alive.length===1&&c.alive[0]===c.me,ok=c.kind==='league'?rk.indexOf(c.me)+1<=(c.pass||1):won||(c.pass!=='win'&&!!c.rf);
+ endC(ok,won?'CHAMPIONS!':ok?'You qualified!':'You were knocked out.')}
+function endC(ok,t){if(CP.career)return careerEnd(ok,t);menu(`<h2>${CP.tag}</h2><div>${t}</div><button onclick="showMenu()">Menu</button>`)}
+function careerEnd(ok,t){const ch=CH[C.ch];if(ok){C.xp+=40;if(C.ch>=CH.length-1){C.done=1;t+='<br>'+ENDING}else{C.ch++;t+='<br><b>Next chapter:</b> '+CH[C.ch].n}lv()}else t+='<br>Train and try the season again.';save();
+ menu(`<h2>${ch.n} - ${ok?'Complete!':'Season over'}</h2><div style="max-width:520px">${t}</div><button onclick="carM()">Continue</button>`)}
+function chStart(){const ch=CH[C.ch];compStart(ch.k,NM[ch.nm],ch.dif,ch.n,1,ch.fin);CP.pass=ch.pass;compScreen(ch.story)}
+function carM(){try{C=JSON.parse(localStorage.getItem('vbc'))}catch(e){}if(!C)return mk();C.ch=C.ch|0;const ch=CH[C.ch],a=C.a;
+ menu(`<h2>${C.name} - ${C.pos}</h2><div style="max-width:540px">${C.done?'<b>You are a volleyball legend! Keep playing for fun.</b>':ch.story}</div><div>Chapter ${C.ch+1}: <b>${ch.n}</b><br>Level ${C.lvl} | XP ${C.xp}/${C.lvl*60} | W-L ${C.w}-${C.l}<br>Fatigue ${C.fat}% | Skill points ${C.sp}</div>`+Object.keys(a).map(k=>`<div>${k} ${a[k]} <button onclick="up('${k}')">+</button></div>`).join('')+`<button onclick="chStart()">Play: ${ch.n}</button><button onclick="drill()">Training Drill</button><button onclick="C.fat=0;save();carM()">Rest</button><button onclick="localStorage.removeItem('vbc');C=null;carM()">New Player</button><button onclick="showMenu()">Back</button>`)}
+function tourM(){menu('<h2>Tournaments</h2><button onclick="compStart(\'league\',NM.pro.slice(0,5).concat(\'Your Club\'),1,\'Club Championship\',0,1)">Club Championship (league + final)</button><button onclick="compStart(\'ko\',NM.intl,1.15,\'World Cup\',0,0)">World Cup (knockout)</button><button onclick="showMenu()">Back</button>')}
+function startMatch(m,d,n,tg){mode=m;dif=d;oppN=n;TARGET=tg;CC=(m==='comp'&&CP&&CP.career)?C:null;score=[0,0];srv=Math.random()<.5?0:1;over=false;initT();$('menu').style.display='none';au().resume();if(!crowdG)crowd();setupServe();sfx.whistle()}
+function matchOver(win){if(mode==='comp')return compDone(win);showMenu()}
 // start
 initT();showMenu();
 let prev=performance.now();
